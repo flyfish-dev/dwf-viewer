@@ -33,6 +33,13 @@ export function resolvePart(basePath: string, target: string): string {
   return normalizePath((baseDir ? baseDir + '/' : '') + target);
 }
 
+/** XPS Source can be a package-root URI or relative to its declaring part. */
+export function resolveXpsSource(basePath: string, source: string): string {
+  // Resolve before normalizing. Normalization alone loses both a leading
+  // slash and parent segments, which changes the meaning of the reference.
+  return resolvePart(basePath, source.split(/[?#]/, 1)[0] ?? '');
+}
+
 export function stripNamespace(name: string): string {
   const i = name.indexOf(':');
   return i >= 0 ? name.slice(i + 1) : name;

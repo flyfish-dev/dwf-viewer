@@ -7,6 +7,8 @@ import type { PageRenderOptions, RenderStats } from '../format/types.js';
 import { PageRenderer } from '../render/PageRenderer.js';
 
 export interface DwfViewerOptions {
+  /** Scale relative to the fitted page, reported after the render completes. */
+  onZoomChange?: (ratio: number) => void;
   wasmUrl?: string;
   lineWeightMode?: 'adaptive' | 'physical' | 'hairline';
   minStrokeCssPx?: number;
@@ -64,8 +66,14 @@ export class DwfViewer {
   private renderRaf = 0;
   private renderSeq = 0;
   private currentDpr = 1;
+  private readonly onZoomChange?: (ratio: number) => void;
+  private lastZoom?: number;
+  private readonly resizeObserver: ResizeObserver;
+  private readonly handlePointerMove = (event: PointerEvent) => this.onPointerMove(event);
+  private readonly endDrag = () => { this.drag = undefined; };
 
   constructor(container: HTMLElement, options: DwfViewerOptions = {}) {
+    this.onZoomChange = options.onZoomChange;
     this.preferWebgl = options.preferWebgl ?? true;
     this.preferWasm = options.preferWasm ?? true;
     this.wasmUrl = options.wasmUrl;
@@ -116,11 +124,13 @@ export class DwfViewer {
     this.resetButton.addEventListener('click', () => { this.resetView(); this.requestRender(); });
     this.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     this.canvas.addEventListener('pointerdown', (e) => this.onPointerDown(e));
-    window.addEventListener('pointermove', (e) => this.onPointerMove(e));
-    window.addEventListener('pointerup', () => { this.drag = undefined; });
+    window.addEventListener('pointermove', this.handlePointerMove);
+    window.addEventListener('pointerup', this.endDrag);
+    window.addEventListener('pointercancel', this.endDrag);
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    new ResizeObserver(() => this.requestRender()).observe(stage);
+    this.resizeObserver = new ResizeObserver(() => this.requestRender());
+    this.resizeObserver.observe(stage);
     this.setStatus('选择 .dwf/.dwfx 文件');
   }
 
@@ -178,8 +188,9 @@ export class DwfViewer {
       const page = this.doc.pageData[this.pageIndex];
       if (!page) return undefined;
       const seq = ++this.renderSeq;
+      const zoom = this.zoom;
       const task = this.renderer.render(this.pageIndex, this.canvas, {
-        zoom: this.zoom,
+        zoom,
         panX: this.panX,
         panY: this.panY,
         preferWebgl: this.preferWebgl,
@@ -201,6 +212,10 @@ export class DwfViewer {
       try {
         const stats = await task;
         if (this.pendingRender === task && seq === this.renderSeq) {
+          if (zoom !== this.lastZoom) {
+            this.lastZoom = zoom;
+            this.onZoomChange?.(zoom);
+          }
           const warnCount = stats.warnings.filter(w => w.level !== 'info').length;
           const dprText = this.currentDpr > 1 ? ` · DPR ${this.currentDpr.toFixed(2)}` : '';
           this.setStatus(`${this.doc.kind.toUpperCase()} · ${page.kind} · ${stats.backend} · ${stats.commands} ops${dprText}${warnCount ? ` · ${warnCount} 警告` : ''}`, warnCount > 0);
@@ -229,6 +244,12 @@ export class DwfViewer {
   }
 
   dispose(): void {
+    this.renderSeq++;
+    this.renderAgain = false;
+    this.resizeObserver.disconnect();
+    window.removeEventListener('pointermove', this.handlePointerMove);
+    window.removeEventListener('pointerup', this.endDrag);
+    window.removeEventListener('pointercancel', this.endDrag);
     if (this.renderRaf) cancelAnimationFrame(this.renderRaf);
     this.renderRaf = 0;
     this.renderer?.dispose();

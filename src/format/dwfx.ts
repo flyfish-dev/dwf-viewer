@@ -3,7 +3,7 @@ import { diag } from './types.js';
 import type { OpcPackageView, OpcRelationship } from './opc.js';
 import { createOpcView } from './opc.js';
 import { ZipPackage } from './zip.js';
-import { decodeUtf8, localName, mimeFromPath, parseXml, normalizePath, resolvePart } from './util.js';
+import { decodeUtf8, localName, mimeFromPath, parseXml, normalizePath, resolveXpsSource } from './util.js';
 import { makeLoadedDocument, type ImagePageData, type LoadedDwfDocument, type PageData, type XpsPageData, type UnsupportedPageData, type W3dPageData } from './document.js';
 import { parseW3dModel } from './w3d.js';
 import { enrichW3dModelFromEModelResources } from './emodelMetadata.js';
@@ -51,7 +51,7 @@ export async function openDwfx(zip: ZipPackage): Promise<LoadedDwfDocument> {
         for (const docRef of docRefs) {
           const source = docRef.getAttribute('Source');
           if (!source) continue;
-          const fdocPath = resolvePart(fdseqPath, source);
+          const fdocPath = resolveXpsSource(fdseqPath, source);
           await collectFixedDocumentPages(opc, fdocPath, pageData, diagnostics);
         }
       } catch (err) {
@@ -292,7 +292,7 @@ async function collectFixedDocumentPages(opc: OpcPackageView, fdocPath: string, 
   for (const pageContent of pageContents) {
     const source = pageContent.getAttribute('Source');
     if (!source) continue;
-    let pagePath = resolvePart(fdocPath, stripQuery(source));
+    let pagePath = resolveXpsSource(fdocPath, source);
     const relId = source.startsWith('#') ? source.slice(1) : undefined;
     if (relId) {
       const rels = await opc.getRelationships(fdocPath);
