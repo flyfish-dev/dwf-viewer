@@ -7,6 +7,7 @@ import type { PageRenderOptions, RenderStats } from '../format/types.js';
 import { PageRenderer } from '../render/PageRenderer.js';
 
 export interface DwfViewerOptions {
+  labels?: { page?: string; fit?: string; warnings?: string; parsing?: string; open?: string; failed?: string; model?: string; nodes?: string };
   wasmUrl?: string;
   lineWeightMode?: 'adaptive' | 'physical' | 'hairline';
   minStrokeCssPx?: number;
@@ -38,6 +39,7 @@ export class DwfViewer {
   private readonly resetButton: HTMLButtonElement;
   private doc?: LoadedDwfDocument;
   private renderer?: PageRenderer;
+  private readonly labels: Required<NonNullable<DwfViewerOptions['labels']>>;
   private pageIndex = 0;
   private zoom = 1;
   private panX = 0;
@@ -66,6 +68,8 @@ export class DwfViewer {
   private currentDpr = 1;
 
   constructor(container: HTMLElement, options: DwfViewerOptions = {}) {
+    this.labels = { page: '页', fit: '适应', warnings: '警告', parsing: '解析文件中…', open: '选择 .dwf/.dwfx 文件',
+      failed: '渲染失败', model: '模型结构', nodes: '节点', ...options.labels };
     this.preferWebgl = options.preferWebgl ?? true;
     this.preferWasm = options.preferWasm ?? true;
     this.wasmUrl = options.wasmUrl;
@@ -87,10 +91,10 @@ export class DwfViewer {
     this.pageSelect = document.createElement('select');
     this.zoomOutButton = button('−');
     this.zoomInButton = button('+');
-    this.resetButton = button('适应');
+    this.resetButton = button(this.labels.fit);
     this.status = document.createElement('span');
     this.status.className = 'dwfv-status';
-    toolbar.append('页: ', this.pageSelect, this.zoomOutButton, this.zoomInButton, this.resetButton, this.status);
+    toolbar.append(this.labels.page + ': ', this.pageSelect, this.zoomOutButton, this.zoomInButton, this.resetButton, this.status);
 
     const workspace = document.createElement('div');
     workspace.className = 'dwfv-workspace';
@@ -121,7 +125,7 @@ export class DwfViewer {
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     new ResizeObserver(() => this.requestRender()).observe(stage);
-    this.setStatus('选择 .dwf/.dwfx 文件');
+    this.setStatus(this.labels.open);
   }
 
   setPreferWebgl(value: boolean): void {
@@ -141,7 +145,7 @@ export class DwfViewer {
   }
 
   async load(input: ArrayBuffer | Uint8Array | Blob | File, options: LoadOptions = {}): Promise<void> {
-    this.setStatus('解析文件中…');
+    this.setStatus(this.labels.parsing);
     this.renderer?.dispose();
     this.doc = await openDwfDocument(input, { fileName: options.fileName });
     this.renderer = new PageRenderer(this.doc);
@@ -203,11 +207,11 @@ export class DwfViewer {
         if (this.pendingRender === task && seq === this.renderSeq) {
           const warnCount = stats.warnings.filter(w => w.level !== 'info').length;
           const dprText = this.currentDpr > 1 ? ` · DPR ${this.currentDpr.toFixed(2)}` : '';
-          this.setStatus(`${this.doc.kind.toUpperCase()} · ${page.kind} · ${stats.backend} · ${stats.commands} ops${dprText}${warnCount ? ` · ${warnCount} 警告` : ''}`, warnCount > 0);
+          this.setStatus(`${this.doc.kind.toUpperCase()} · ${page.kind} · ${stats.backend} · ${stats.commands} ops${dprText}${warnCount ? ` · ${warnCount} ${this.labels.warnings}` : ''}`, warnCount > 0);
         }
         return stats;
       } catch (err) {
-        if (seq === this.renderSeq) this.setStatus(`渲染失败：${String(err)}`, true);
+        if (seq === this.renderSeq) this.setStatus(`${this.labels.failed}: ${String(err)}`, true);
         throw err;
       }
     } finally {
@@ -268,7 +272,7 @@ export class DwfViewer {
     this.treePanel.style.display = '';
     const header = document.createElement('div');
     header.className = 'dwfv-tree-header';
-    header.textContent = `模型结构 · ${page.model.stats.nodeCount ?? 0} 节点`;
+    header.textContent = `${this.labels.model} · ${page.model.stats.nodeCount ?? 0} ${this.labels.nodes}`;
     const stats = document.createElement('div');
     stats.className = 'dwfv-tree-stats';
     stats.textContent = `${page.model.stats.meshCount} meshes · ${page.model.stats.triangleCount} triangles · ${(page.model.stats.textureCount ?? 0)} textures`;

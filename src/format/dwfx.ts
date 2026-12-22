@@ -292,7 +292,9 @@ async function collectFixedDocumentPages(opc: OpcPackageView, fdocPath: string, 
   for (const pageContent of pageContents) {
     const source = pageContent.getAttribute('Source');
     if (!source) continue;
-    let pagePath = resolvePart(fdocPath, stripQuery(source));
+    // Keep the leading slash until resolution: OPC root-relative part names are
+    // not relative to the FixedDocument's directory. Drop only the URI suffix.
+    let pagePath = resolvePart(fdocPath, source.split(/[?#]/, 1)[0] ?? '');
     const relId = source.startsWith('#') ? source.slice(1) : undefined;
     if (relId) {
       const rels = await opc.getRelationships(fdocPath);

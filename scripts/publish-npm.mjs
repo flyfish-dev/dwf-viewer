@@ -28,6 +28,8 @@ if (originalPackage.name !== 'dwf-viewer') {
 
 try {
   run('npm', ['run', 'build']);
+  // Both package names publish these built files with lifecycle scripts disabled.
+  run('npm', ['run', 'test:built']);
   run('npm', ['run', 'validate:production']);
   run('npm', ['run', 'check:package']);
 
