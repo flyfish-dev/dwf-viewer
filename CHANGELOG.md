@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.6.9
+
+- Resolve both package-root and document-relative FixedPage references in XPS and DWFx. A package-root reference is no longer prefixed with the FixedDocument folder a second time.
+- Allow hosts to supply native viewer labels without replacing the page picker or disabling its navigation and fit controls.
 
 - Skip extended binary WHIP objects by their size minus the 2-byte opcode: the size counts the opcode, the payload and the closing `}` (WHIP! specification). Skipping the full size landed 2 bytes into the next instruction, and the parser stopped there with an unknown single-byte opcode.
 - Decode the single-byte opcodes found in AutoCAD-plotted DWF 6 sheets that stopped the parser: contour sets `0x0b`/`k` (one even-odd filled path, holes included), Gouraud polylines `0x11`/`q` (segments in their vertex colours), automatic object nodes `0x0e`, and symbol records — macro draw / polymarker `0x8d`/`m`/`M`, macro index `G` and macro scale `S`/`s`. Symbol placements are not drawn; `W2D_MACRO_NOT_DRAWN` reports the visible ones, as a warning when something visible is lost: the stream defines symbols (`(Macro ...)`, `(Glyph ...)`), or, before revision 6.01, a marker is placed with a marker size above 0 (size 0 is a single pixel).
